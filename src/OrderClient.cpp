@@ -1,3 +1,8 @@
+/**
+ * @file    OrderClient.cpp
+ * @brief   Implementation of OrderClient — Tradovate order placement.
+ */
+
 #include "OrderClient.h"
 #include <cpr/cpr.h>
 #include <nlohmann/json.hpp>
@@ -5,110 +10,132 @@
 
 using json = nlohmann::json;
 
-OrderClient::OrderClient(const std::string& baseUrl, AuthManager& auth)
-    : m_baseUrl(baseUrl), m_auth(auth) {}
+// ── Constructor ───────────────────────────────────────────────────────────────
 
-cpr::Header OrderClient::authHeader() const {
+OrderClient::OrderClient(const std::string& baseUrl, AuthManager& auth)
+    : m_baseUrl(baseUrl)
+    , m_auth(auth)
+{
+}
+
+// ── Private helpers ───────────────────────────────────────────────────────────
+
+cpr::Header OrderClient::BuildAuthHeader() const
+{
+    // Equivalent of JS headers:
+    // { 'Accept': 'application/json', 'Authorization': `Bearer ${token}` }
     return cpr::Header{
         {"Accept",        "application/json"},
-        {"Authorization", "Bearer " + m_auth.getAccessToken()},
+        {"Authorization", "Bearer " + m_auth.GetAccessToken()},
         {"Content-Type",  "application/json"}
     };
 }
 
-// ── Core HTTP POST — all placeOrder calls go through here ────────────────────
-OrderResult OrderClient::postOrder(const json& body) {
-    m_auth.renewIfNeeded();
+OrderResult OrderClient::PostOrder(const json& body)
+{
+    // Renew token if within 15 minutes of expiry
+    m_auth.RenewIfNeeded();
 
+    // Equivalent of JS: await fetch(URL + '/order/placeorder', { method:'POST', ... })
     auto response = cpr::Post(
         cpr::Url{m_baseUrl + "/order/placeorder"},
-        authHeader(),
-        cpr::Body{body.dump()}
+        BuildAuthHeader(),
+        cpr::Body{body.dump()}  // body.dump() = JSON.stringify(body)
     );
 
     OrderResult result;
 
-    if (response.status_code != 200) {
-        result.failureReason = "HTTP " + std::to_string(response.status_code);
-        result.failureText   = response.text;
-        std::cerr << "[OrderClient] HTTP error: " << result.failureReason
-                  << " - " << result.failureText << std::endl;
+    if (response.status_code != 200)
+    {
+        result.FailureReason = "HTTP " + std::to_string(response.status_code);
+        result.FailureText   = response.text;
+        std::cerr << "[OrderClient] HTTP error: " << result.FailureReason
+                  << " - " << result.FailureText << std::endl;
         return result;
     }
 
-    try {
+    try
+    {
+        // Equivalent of JS: const json = await response.json()
         json j = json::parse(response.text);
-        if (j.contains("failureReason")) {
-            result.failureReason = j["failureReason"].get<std::string>();
-            result.failureText   = j.value("failureText", "");
-            std::cerr << "[OrderClient] Order rejected: " << result.failureReason
-                      << " - " << result.failureText << std::endl;
+
+        if (j.contains("failureReason"))
+        {
+            result.FailureReason = j["failureReason"].get<std::string>();
+            result.FailureText   = j.value("failureText", "");
+            std::cerr << "[OrderClient] Order rejected: " << result.FailureReason
+                      << " - " << result.FailureText << std::endl;
             return result;
         }
-        result.success = true;
-        result.orderId = j["orderId"].get<int>();
-        std::cout << "[OrderClient] Order placed. orderId=" << result.orderId << std::endl;
-    } catch (const std::exception& e) {
-        result.failureText = e.what();
+
+        result.Success = true;
+        result.OrderId = j["orderId"].get<int>();
+        std::cout << "[OrderClient] Order placed. OrderId=" << result.OrderId << std::endl;
+    }
+    catch (const std::exception& e)
+    {
+        result.FailureText = e.what();
         std::cerr << "[OrderClient] Parse error: " << e.what() << std::endl;
     }
 
     return result;
 }
 
-// ── Generic placeOrder using OrderParams ─────────────────────────────────────
-OrderResult OrderClient::placeOrder(const OrderParams& p) {
+// ── Generic PlaceOrder ────────────────────────────────────────────────────────
+
+OrderResult OrderClient::PlaceOrder(const OrderParams& p)
+{
+    // Build JSON body — only include fields that are explicitly set.
+    // Mirrors the JS body object: const body = { action, symbol, orderQty, ... }
     json body = {
-        {"action",      p.action},
-        {"symbol",      p.symbol},
-        {"orderQty",    p.orderQty},
-        {"orderType",   p.orderType},
-        {"isAutomated", p.isAutomated}
+        {"action",      p.Action},
+        {"symbol",      p.Symbol},
+        {"orderQty",    p.OrderQty},
+        {"orderType",   p.OrderType},
+        {"isAutomated", p.IsAutomated}
     };
 
-    // Account
-    if (!p.accountSpec.empty()) body["accountSpec"] = p.accountSpec;
-    if (p.accountId > 0)        body["accountId"]   = p.accountId;
+    // Account — optional per spec
+    if (!p.AccountSpec.empty()) body["accountSpec"] = p.AccountSpec;
+    if (p.AccountId > 0)        body["accountId"]   = p.AccountId;
 
-    // Pricing — only include fields that are set
-    if (p.price         > 0.0)  body["price"]         = p.price;
-    if (p.stopPrice     > 0.0)  body["stopPrice"]      = p.stopPrice;
-    if (p.pegDifference != 0.0) body["pegDifference"]  = p.pegDifference;
-    if (p.maxShow       > 0)    body["maxShow"]        = p.maxShow;
+    // Pricing — include only what the order type requires
+    if (p.Price         > 0.0)  body["price"]        = p.Price;
+    if (p.StopPrice     > 0.0)  body["stopPrice"]    = p.StopPrice;
+    if (p.PegDifference != 0.0) body["pegDifference"]= p.PegDifference;
+    if (p.MaxShow       > 0)    body["maxShow"]      = p.MaxShow;
 
     // Timing
-    if (!p.timeInForce.empty()) body["timeInForce"]    = p.timeInForce;
-    if (!p.expireTime.empty())  body["expireTime"]     = p.expireTime;
+    if (!p.TimeInForce.empty()) body["timeInForce"]   = p.TimeInForce;
+    if (!p.ExpireTime.empty())  body["expireTime"]    = p.ExpireTime;
 
     // Misc
-    if (!p.text.empty())            body["text"]           = p.text;
-    if (!p.activationTime.empty())  body["activationTime"] = p.activationTime;
-    if (!p.customTag50.empty())     body["customTag50"]    = p.customTag50;
+    if (!p.Text.empty())            body["text"]           = p.Text;
+    if (!p.ActivationTime.empty())  body["activationTime"] = p.ActivationTime;
+    if (!p.CustomTag50.empty())     body["customTag50"]    = p.CustomTag50;
 
-    return postOrder(body);
+    return PostOrder(body);
 }
 
 // ── Convenience wrappers ──────────────────────────────────────────────────────
 
-// Market order — JS: action:"Buy"/"Sell", orderType:"Market"
-OrderResult OrderClient::placeMarketOrder(const std::string& accountSpec,
+OrderResult OrderClient::PlaceMarketOrder(const std::string& accountSpec,
                                            int                accountId,
                                            const std::string& action,
                                            const std::string& symbol,
                                            int                qty)
 {
     OrderParams p;
-    p.accountSpec = accountSpec;
-    p.accountId   = accountId;
-    p.action      = action;
-    p.symbol      = symbol;
-    p.orderQty    = qty;
-    p.orderType   = "Market";
-    return placeOrder(p);
+    p.AccountSpec = accountSpec;
+    p.AccountId   = accountId;
+    p.Action      = action;
+    p.Symbol      = symbol;
+    p.OrderQty    = qty;
+    p.OrderType   = "Market";
+    return PlaceOrder(p);
 }
 
-// Limit order — JS: orderType:"Limit", price:35000
-OrderResult OrderClient::placeLimitOrder(const std::string& accountSpec,
+OrderResult OrderClient::PlaceLimitOrder(const std::string& accountSpec,
                                           int                accountId,
                                           const std::string& action,
                                           const std::string& symbol,
@@ -116,18 +143,17 @@ OrderResult OrderClient::placeLimitOrder(const std::string& accountSpec,
                                           double             price)
 {
     OrderParams p;
-    p.accountSpec = accountSpec;
-    p.accountId   = accountId;
-    p.action      = action;
-    p.symbol      = symbol;
-    p.orderQty    = qty;
-    p.orderType   = "Limit";
-    p.price       = price;
-    return placeOrder(p);
+    p.AccountSpec = accountSpec;
+    p.AccountId   = accountId;
+    p.Action      = action;
+    p.Symbol      = symbol;
+    p.OrderQty    = qty;
+    p.OrderType   = "Limit";
+    p.Price       = price;
+    return PlaceOrder(p);
 }
 
-// Stop order — orderType:"Stop", stopPrice required
-OrderResult OrderClient::placeStopOrder(const std::string& accountSpec,
+OrderResult OrderClient::PlaceStopOrder(const std::string& accountSpec,
                                          int                accountId,
                                          const std::string& action,
                                          const std::string& symbol,
@@ -135,18 +161,17 @@ OrderResult OrderClient::placeStopOrder(const std::string& accountSpec,
                                          double             stopPrice)
 {
     OrderParams p;
-    p.accountSpec = accountSpec;
-    p.accountId   = accountId;
-    p.action      = action;
-    p.symbol      = symbol;
-    p.orderQty    = qty;
-    p.orderType   = "Stop";
-    p.stopPrice   = stopPrice;
-    return placeOrder(p);
+    p.AccountSpec = accountSpec;
+    p.AccountId   = accountId;
+    p.Action      = action;
+    p.Symbol      = symbol;
+    p.OrderQty    = qty;
+    p.OrderType   = "Stop";
+    p.StopPrice   = stopPrice;
+    return PlaceOrder(p);
 }
 
-// StopLimit order — orderType:"StopLimit", both price and stopPrice required
-OrderResult OrderClient::placeStopLimitOrder(const std::string& accountSpec,
+OrderResult OrderClient::PlaceStopLimitOrder(const std::string& accountSpec,
                                               int                accountId,
                                               const std::string& action,
                                               const std::string& symbol,
@@ -155,19 +180,18 @@ OrderResult OrderClient::placeStopLimitOrder(const std::string& accountSpec,
                                               double             stopPrice)
 {
     OrderParams p;
-    p.accountSpec = accountSpec;
-    p.accountId   = accountId;
-    p.action      = action;
-    p.symbol      = symbol;
-    p.orderQty    = qty;
-    p.orderType   = "StopLimit";
-    p.price       = price;
-    p.stopPrice   = stopPrice;
-    return placeOrder(p);
+    p.AccountSpec = accountSpec;
+    p.AccountId   = accountId;
+    p.Action      = action;
+    p.Symbol      = symbol;
+    p.OrderQty    = qty;
+    p.OrderType   = "StopLimit";
+    p.Price       = price;
+    p.StopPrice   = stopPrice;
+    return PlaceOrder(p);
 }
 
-// TrailingStop order — orderType:"TrailingStop", pegDifference required
-OrderResult OrderClient::placeTrailingStopOrder(const std::string& accountSpec,
+OrderResult OrderClient::PlaceTrailingStopOrder(const std::string& accountSpec,
                                                  int                accountId,
                                                  const std::string& action,
                                                  const std::string& symbol,
@@ -175,19 +199,21 @@ OrderResult OrderClient::placeTrailingStopOrder(const std::string& accountSpec,
                                                  double             pegDifference)
 {
     OrderParams p;
-    p.accountSpec    = accountSpec;
-    p.accountId      = accountId;
-    p.action         = action;
-    p.symbol         = symbol;
-    p.orderQty       = qty;
-    p.orderType      = "TrailingStop";
-    p.pegDifference  = pegDifference;
-    return placeOrder(p);
+    p.AccountSpec    = accountSpec;
+    p.AccountId      = accountId;
+    p.Action         = action;
+    p.Symbol         = symbol;
+    p.OrderQty       = qty;
+    p.OrderType      = "TrailingStop";
+    p.PegDifference  = pegDifference;
+    return PlaceOrder(p);
 }
 
 // ── Cancel ────────────────────────────────────────────────────────────────────
-bool OrderClient::cancelOrder(int orderId) {
-    m_auth.renewIfNeeded();
+
+bool OrderClient::CancelOrder(int orderId)
+{
+    m_auth.RenewIfNeeded();
 
     json body = {
         {"orderId",     orderId},
@@ -196,11 +222,12 @@ bool OrderClient::cancelOrder(int orderId) {
 
     auto response = cpr::Post(
         cpr::Url{m_baseUrl + "/order/cancelorder"},
-        authHeader(),
+        BuildAuthHeader(),
         cpr::Body{body.dump()}
     );
 
-    if (response.status_code == 200) {
+    if (response.status_code == 200)
+    {
         std::cout << "[OrderClient] Order " << orderId << " cancelled." << std::endl;
         return true;
     }
@@ -211,13 +238,14 @@ bool OrderClient::cancelOrder(int orderId) {
 }
 
 // ── Modify ────────────────────────────────────────────────────────────────────
-bool OrderClient::modifyOrder(int                orderId,
+
+bool OrderClient::ModifyOrder(int                orderId,
                                int                newQty,
                                const std::string& orderType,
                                double             newPrice,
                                double             newStopPrice)
 {
-    m_auth.renewIfNeeded();
+    m_auth.RenewIfNeeded();
 
     json body = {
         {"orderId",     orderId},
@@ -231,11 +259,12 @@ bool OrderClient::modifyOrder(int                orderId,
 
     auto response = cpr::Post(
         cpr::Url{m_baseUrl + "/order/modifyorder"},
-        authHeader(),
+        BuildAuthHeader(),
         cpr::Body{body.dump()}
     );
 
-    if (response.status_code == 200) {
+    if (response.status_code == 200)
+    {
         std::cout << "[OrderClient] Order " << orderId << " modified." << std::endl;
         return true;
     }
