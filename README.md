@@ -73,23 +73,25 @@ cmake --build build --config Release
 ---
 
 ### Windows (Command Prompt)
+Step 1 — Install vcpkg (one time)
 
-**Step 1 — Install vcpkg (one time)**
-```bat
+```
 git clone https://github.com/microsoft/vcpkg C:\vcpkg
 C:\vcpkg\bootstrap-vcpkg.bat
 C:\vcpkg\vcpkg install cpr nlohmann-json
 ```
 
-**Step 2 — Configure**
-```bat
+Step 2 — Configure
+
+```
 cd tradovate_cpp
 cmake -B build -DCMAKE_BUILD_TYPE=Release ^
   -DCMAKE_TOOLCHAIN_FILE=C:\vcpkg\scripts\buildsystems\vcpkg.cmake
 ```
 
-**Step 3 — Build and run**
-```bat
+Step 3 — Build and run
+
+```
 cmake --build build --config Release
 build\Release\tradovate_cpp.exe
 ```
