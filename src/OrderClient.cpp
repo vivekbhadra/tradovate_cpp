@@ -33,6 +33,9 @@ cpr::Header OrderClient::BuildAuthHeader() const
     };
 }
 
+// ── Order placement ──────────────────────────────────────────────────────────
+// PostOrder is the core function that sends the HTTP request. 
+// PlaceOrder and the convenience wrappers build the JSON body and call PostOrder.
 OrderResult OrderClient::PostOrder(const json& body)
 {
     // Renew token if within 15 minutes of expiry
@@ -84,7 +87,10 @@ OrderResult OrderClient::PostOrder(const json& body)
 }
 
 // ── Generic PlaceOrder ────────────────────────────────────────────────────────
-
+// This is the main function that all order placements go through. 
+// It takes a fully specified OrderParams struct, builds the JSON body 
+// according to the Tradovate spec (only including fields that are set), 
+// and sends the request.
 OrderResult OrderClient::PlaceOrder(const OrderParams& p)
 {
     // Build JSON body — only include fields that are explicitly set.
@@ -120,7 +126,8 @@ OrderResult OrderClient::PlaceOrder(const OrderParams& p)
 }
 
 // ── Convenience wrappers ──────────────────────────────────────────────────────
-
+// These functions provide a simpler interface for common order types, 
+// so the caller doesn't have to fill in all the OrderParams fields every time.
 OrderResult OrderClient::PlaceMarketOrder(const std::string& accountSpec,
                                            int                accountId,
                                            const std::string& action,
@@ -136,7 +143,8 @@ OrderResult OrderClient::PlaceMarketOrder(const std::string& accountSpec,
     p.OrderType   = "Market";
     return PlaceOrder(p);
 }
-
+// Note: the other convenience wrappers (PlaceLimitOrder, PlaceStopOrder, etc.) are similar. 
+// They just set different fields in OrderParams before calling PlaceOrder.
 OrderResult OrderClient::PlaceLimitOrder(const std::string& accountSpec,
                                           int                accountId,
                                           const std::string& action,
@@ -155,6 +163,8 @@ OrderResult OrderClient::PlaceLimitOrder(const std::string& accountSpec,
     return PlaceOrder(p);
 }
 
+// The Stop, StopLimit, and TrailingStop wrappers follow the same pattern,
+// setting the appropriate fields in OrderParams before calling PlaceOrder.
 OrderResult OrderClient::PlaceStopOrder(const std::string& accountSpec,
                                          int                accountId,
                                          const std::string& action,
@@ -173,6 +183,8 @@ OrderResult OrderClient::PlaceStopOrder(const std::string& accountSpec,
     return PlaceOrder(p);
 }
 
+// Note: StopLimit has both a price and a stopPrice, since it triggers 
+// on the stopPrice but places a limit order at the price.
 OrderResult OrderClient::PlaceStopLimitOrder(const std::string& accountSpec,
                                               int                accountId,
                                               const std::string& action,
@@ -193,6 +205,8 @@ OrderResult OrderClient::PlaceStopLimitOrder(const std::string& accountSpec,
     return PlaceOrder(p);
 }
 
+// TrailingStop has a pegDifference instead of a price or stopPrice, 
+// since it dynamically adjusts based on market price movements.
 OrderResult OrderClient::PlaceTrailingStopOrder(const std::string& accountSpec,
                                                  int                accountId,
                                                  const std::string& action,
@@ -212,7 +226,7 @@ OrderResult OrderClient::PlaceTrailingStopOrder(const std::string& accountSpec,
 }
 
 // ── Cancel ────────────────────────────────────────────────────────────────────
-
+// CancelOrder sends a cancellation request for the given order ID.
 bool OrderClient::CancelOrder(int orderId)
 {
     m_auth.RenewIfNeeded();
@@ -240,7 +254,7 @@ bool OrderClient::CancelOrder(int orderId)
 }
 
 // ── Modify ────────────────────────────────────────────────────────────────────
-
+// ModifyOrder sends a modification request for the given order ID, with new parameters.
 bool OrderClient::ModifyOrder(int                orderId,
                                int                newQty,
                                const std::string& orderType,

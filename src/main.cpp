@@ -86,6 +86,10 @@ int main()
         std::cout << "Stop placed. OrderId=" << result.OrderId << std::endl;
 
     // ── StopLimit ────────────────────────────────────────────────────────────
+    // StopLimit means "trigger when the market price hits the stop level, 
+    // then place a limit order".
+    // For a Sell stop limit, the stop triggers when the market price is at 
+    // or below the stop price, then a limit order is placed with the specified limit price.
     std::cout << "\n--- Sell StopLimit ---" << std::endl;
     result = orders.PlaceStopLimitOrder(AccountSpec, AccountId,
                                          "Sell", "MYMM1", 1,
@@ -95,6 +99,8 @@ int main()
         std::cout << "StopLimit placed. OrderId=" << result.OrderId << std::endl;
 
     // ── TrailingStop ─────────────────────────────────────────────────────────
+    // Trailing Stop is a dynamic stop order that adjusts as the market price moves in your favor.
+    // For a Buy trailing stop, the stop price trails below the market price by a specified amount (pegDifference). If the market price rises, the stop price rises with it, maintaining the same distance. If the market price falls, the stop price does not change. The order triggers if the market price falls to or below the stop price.
     std::cout << "\n--- Buy TrailingStop ---" << std::endl;
     result = orders.PlaceTrailingStopOrder(AccountSpec, AccountId,
                                             "Buy", "MYMM1", 1, 50.0);
