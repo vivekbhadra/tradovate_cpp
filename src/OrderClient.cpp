@@ -19,7 +19,9 @@ OrderClient::OrderClient(const std::string& baseUrl, AuthManager& auth)
 }
 
 // ── Private helpers ───────────────────────────────────────────────────────────
-
+// Builds the standard auth header for all requests.
+// Equivalent of JS: { 'Accept': 'application/json', 'Authorization': `Bearer ${token}` }
+// Note: we also include 'Content-Type' here since all our requests have JSON bodies.
 cpr::Header OrderClient::BuildAuthHeader() const
 {
     // Equivalent of JS headers:

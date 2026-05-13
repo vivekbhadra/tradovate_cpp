@@ -63,6 +63,10 @@ int main()
         std::cout << "Market buy placed. OrderId=" << result.OrderId << std::endl;
 
     // ── Sell Limit ───────────────────────────────────────────────────────────
+    // Limit means "execute at this price or better". 
+    // For a Sell limit, the price is the minimum acceptable, 
+    // so the order executes when the market price is at or 
+    // above the limit price.
     // JS: { action:"Sell", symbol:"MYMM1", orderQty:1,
     //       orderType:"Limit", price:35000, isAutomated:true }
     std::cout << "\n--- Sell Limit ---" << std::endl;
@@ -74,6 +78,8 @@ int main()
     }
 
     // ── Stop ─────────────────────────────────────────────────────────────────
+    // Stop means "trigger when the market price hits this level, then execute as a market order".
+    // For a Sell stop, the order triggers when the market price is at or below the stop price.
     std::cout << "\n--- Sell Stop ---" << std::endl;
     result = orders.PlaceStopOrder(AccountSpec, AccountId, "Sell", "MYMM1", 1, 34500.0);
     if (result.Success)
