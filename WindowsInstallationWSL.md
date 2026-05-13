@@ -1,4 +1,3 @@
-````md
 # Building `tradovate_cpp` on Windows Using WSL
 
 This guide explains how to build and run the `tradovate_cpp` project on Windows using WSL, Windows Subsystem for Linux.
